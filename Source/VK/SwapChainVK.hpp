@@ -42,6 +42,7 @@ Result SwapChainVK::Create(const SwapChainDesc& swapChainDesc) {
         if (swapChainDesc.window.windows.hwnd) {
             VkWin32SurfaceCreateInfoKHR win32SurfaceInfo = {VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
             win32SurfaceInfo.hwnd = (HWND)swapChainDesc.window.windows.hwnd;
+            win32SurfaceInfo.hinstance = GetModuleHandleW(nullptr); // required (VUID-VkWin32SurfaceCreateInfoKHR-hinstance-01307)
 
             VkResult vkResult = vk.CreateWin32SurfaceKHR(m_Device, &win32SurfaceInfo, m_Device.GetVkAllocationCallbacks(), &m_Surface);
             NRI_RETURN_ON_BAD_VKRESULT(&m_Device, vkResult, "vkCreateWin32SurfaceKHR");
