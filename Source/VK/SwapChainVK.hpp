@@ -334,6 +334,12 @@ Result SwapChainVK::Create(const SwapChainDesc& swapChainDesc) {
 
         if (!(surfaceCaps.supportedTransforms & preTransform))
             preTransform = surfaceCaps.currentTransform;
+#ifdef __ANDROID__
+        // Grozinger: like our SDL fork, present in the surface's current transform. The game pre-rotates its own
+        // projection on Android (RenderManager, from the display orientation), so with IDENTITY the compositor rotated
+        // the image a second time and it showed sideways (a landscape app on a portrait-native Pixel 10 Pro).
+        preTransform = surfaceCaps.currentTransform;
+#endif
 
         if (!(surfaceCaps.supportedCompositeAlpha & compositeAlpha)) {
             if (surfaceCaps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)
