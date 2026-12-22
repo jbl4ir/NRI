@@ -339,6 +339,10 @@ Result SwapChainVK::Create(const SwapChainDesc& swapChainDesc) {
         // projection on Android (RenderManager, from the display orientation), so with IDENTITY the compositor rotated
         // the image a second time and it showed sideways (a landscape app on a portrait-native Pixel 10 Pro).
         preTransform = surfaceCaps.currentTransform;
+        // The extent above is the window's, as the user sees it. With a quarter-turn pre-transform the images hold the
+        // rotated picture, so they take the panel's orientation; otherwise it is squeezed into the short side.
+        if (preTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR))
+            std::swap(swapChainExtent.width, swapChainExtent.height);
 #endif
 
         if (!(surfaceCaps.supportedCompositeAlpha & compositeAlpha)) {
