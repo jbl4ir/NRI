@@ -361,6 +361,19 @@ static uint32_t BuildQueueCreateInfos(const QueueFamilyDesc* queueFamilies, uint
     return queueCreateInfoNum;
 }
 
+static inline VkQueue GetQueueHandle(const DispatchTable& vk, VkDevice device, uint32_t familyIndex, uint32_t queueIndex) {
+    VkDeviceQueueInfo2 queueInfo;
+    memset(&queueInfo, 0, sizeof(queueInfo)); // padding included: Wine (Proton 11) compares all bytes of it with those of its queues, and returns none if they differ
+    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_INFO_2;
+    queueInfo.queueFamilyIndex = familyIndex;
+    queueInfo.queueIndex = queueIndex;
+
+    VkQueue handle = VK_NULL_HANDLE;
+    vk.GetDeviceQueue2(device, &queueInfo, &handle);
+
+    return handle;
+}
+
 static inline Lock* FindQueueLock(const std::array<Vector<QueueVK*>, (size_t)QueueType::MAX_NUM>& queueFamilies, VkQueue handle) {
     for (const auto& queueFamily : queueFamilies) {
         for (QueueVK* queue : queueFamily) {
@@ -1164,12 +1177,8 @@ Result DeviceVK::Create(const DeviceCreationDesc& desc, const DeviceCreationVKDe
 
             if (queueFamilyIndex != INVALID_FAMILY_INDEX) {
                 for (uint32_t j = 0; j < queueFamilyVKDesc.queueNum; j++) {
-                    VkDeviceQueueInfo2 queueInfo = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_INFO_2};
-                    queueInfo.queueFamilyIndex = queueFamilyIndex;
-                    queueInfo.queueIndex = j;
-
-                    VkQueue handle = VK_NULL_HANDLE;
-                    m_VK.GetDeviceQueue2(m_Device, &queueInfo, &handle);
+                    VkQueue handle = GetQueueHandle(m_VK, m_Device, queueFamilyIndex, j);
+                    NRI_RETURN_ON_FAILURE(this, handle != VK_NULL_HANDLE, Result::FAILURE, "vkGetDeviceQueue2() returned no queue (family %u, index %u)", queueFamilyIndex, j);
 
                     QueueVK* queue;
                     Lock* sharedLock = FindQueueLock(m_QueueFamilies, handle);
@@ -1190,16 +1199,12 @@ Result DeviceVK::Create(const DeviceCreationDesc& desc, const DeviceCreationVKDe
 
             if (queueFamilyIndex != INVALID_FAMILY_INDEX) {
                 for (uint32_t j = 0; j < queueFamilyDesc.queueNum; j++) {
-                    VkDeviceQueueInfo2 queueInfo = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_INFO_2};
-                    queueInfo.queueFamilyIndex = queueFamilyIndices[(size_t)queueFamilyDesc.queueType];
-                    queueInfo.queueIndex = j;
-
-                    VkQueue handle = VK_NULL_HANDLE;
-                    m_VK.GetDeviceQueue2(m_Device, &queueInfo, &handle);
+                    VkQueue handle = GetQueueHandle(m_VK, m_Device, queueFamilyIndex, j);
+                    NRI_RETURN_ON_FAILURE(this, handle != VK_NULL_HANDLE, Result::FAILURE, "vkGetDeviceQueue2() returned no queue (family %u, index %u)", queueFamilyIndex, j);
 
                     QueueVK* queue;
                     Lock* sharedLock = FindQueueLock(m_QueueFamilies, handle);
-                    Result result = CreateImplementation<QueueVK>(queue, queueFamilyDesc.queueType, queueInfo.queueFamilyIndex, handle, sharedLock);
+                    Result result = CreateImplementation<QueueVK>(queue, queueFamilyDesc.queueType, queueFamilyIndex, handle, sharedLock);
                     if (result == Result::SUCCESS)
                         queueFamily.push_back(queue);
                 }
