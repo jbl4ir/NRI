@@ -525,8 +525,11 @@ void DeviceVK::ProcessInstanceExtensions(Vector<const char*>& desiredInstanceExt
     }
 
 #ifdef __APPLE__
+    // Belongs to the loader: MoltenVK loaded directly doesn't have it
+    if (IsExtensionSupported(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME, supportedExts))
+        desiredInstanceExts.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+
     // Mandatory
-    desiredInstanceExts.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
     desiredInstanceExts.push_back(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
 #endif
 
@@ -1032,6 +1035,11 @@ Result DeviceVK::Create(const DeviceCreationDesc& desc, const DeviceCreationVKDe
 
     if (m_MinorVersion > 2)
         ExtendedDynamicStateFeatures.extendedDynamicState = true;
+
+#ifdef __APPLE__
+    // MoltenVK reports the feature, but refuses pipelines with a dynamic vertex stride before iOS 17/macOS 14 and on GPUs before Apple4 (also in the simulator)
+    ExtendedDynamicStateFeatures.extendedDynamicState = false;
+#endif
 
     m_IsSupported.maintenance4 = features13.maintenance4;
     m_IsSupported.maintenance5 = features14.maintenance5;
@@ -2126,7 +2134,8 @@ Result DeviceVK::CreateInstance(bool enableGraphicsAPIValidation, const Vector<c
 
     VkInstanceCreateInfo instanceCreateInfo = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
 #ifdef __APPLE__
-    instanceCreateInfo.flags = (VkInstanceCreateFlags)VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR,
+    if (IsExtensionSupported(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME, desiredInstanceExts))
+        instanceCreateInfo.flags = (VkInstanceCreateFlags)VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
 #endif
     instanceCreateInfo.pApplicationInfo = &appInfo;
     instanceCreateInfo.enabledLayerCount = (uint32_t)layers.size();

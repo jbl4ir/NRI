@@ -385,9 +385,8 @@ static void UpdateAdaptersVK(AdapterDesc* adapterDescs, uint32_t& adapterDescNum
 #    ifdef __APPLE__
     std::array<const char*, 2> instanceExtensions = {"VK_KHR_get_physical_device_properties2", VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME};
 
-    instanceCreateInfo.enabledExtensionCount = (uint32_t)instanceExtensions.size();
+    instanceCreateInfo.enabledExtensionCount = 1;
     instanceCreateInfo.ppEnabledExtensionNames = instanceExtensions.data();
-    instanceCreateInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
 #    endif
 
     // Get loader
@@ -399,6 +398,28 @@ static void UpdateAdaptersVK(AdapterDesc* adapterDescs, uint32_t& adapterDescNum
     vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)GetSharedLibraryFunction(*loader, "vkGetInstanceProcAddr");
     if (!vkGetInstanceProcAddr)
         goto CLEANUP;
+
+#    ifdef __APPLE__
+    { // Portability enumeration belongs to the loader: MoltenVK loaded directly doesn't have it and refuses to create an instance with it
+        PFN_vkEnumerateInstanceExtensionProperties vkEnumerateInstanceExtensionProperties = (PFN_vkEnumerateInstanceExtensionProperties)vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties");
+
+        uint32_t extensionNum = 0;
+        if (vkEnumerateInstanceExtensionProperties)
+            vkEnumerateInstanceExtensionProperties(nullptr, &extensionNum, nullptr);
+
+        VkExtensionProperties* extensions = (VkExtensionProperties*)alloca(sizeof(VkExtensionProperties) * (extensionNum + 1));
+        if (extensionNum)
+            vkEnumerateInstanceExtensionProperties(nullptr, &extensionNum, extensions);
+
+        for (uint32_t i = 0; i < extensionNum; i++) {
+            if (!strcmp(extensions[i].extensionName, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
+                instanceCreateInfo.enabledExtensionCount = (uint32_t)instanceExtensions.size();
+                instanceCreateInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+                break;
+            }
+        }
+    }
+#    endif
 
     // Create instance
     vkCreateInstance = (PFN_vkCreateInstance)vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkCreateInstance");

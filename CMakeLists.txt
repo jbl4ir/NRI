@@ -122,7 +122,13 @@ endif()
 cmake_dependent_option(NRI_ENABLE_D3D11_SUPPORT "Enable D3D11 backend" ON "WIN32" OFF)
 cmake_dependent_option(NRI_ENABLE_D3D12_SUPPORT "Enable D3D12 backend" ON "WIN32" OFF)
 cmake_dependent_option(NRI_ENABLE_NVTX_SUPPORT "Annotations for NVIDIA Nsight Systems" ON "NOT IOS" OFF)
-cmake_dependent_option(NRI_ENABLE_VK_SUPPORT "Enable Vulkan backend" ON "NOT IOS" OFF)
+if(IOS)
+    set(NRI_VK_SUPPORT_DEFAULT OFF) # needs MoltenVK in the app
+else()
+    set(NRI_VK_SUPPORT_DEFAULT ON)
+endif()
+option(NRI_ENABLE_VK_SUPPORT "Enable Vulkan backend" ${NRI_VK_SUPPORT_DEFAULT})
+set(NRI_VULKAN_LOADER_NAME "" CACHE STRING "Path or name of the Vulkan library to load instead of the platform's usual one (e.g. an app's own MoltenVK)")
 cmake_dependent_option(NRI_ENABLE_NIS_SDK "Enable NVIDIA Image Sharpening SDK" OFF "NOT IOS" OFF)
 cmake_dependent_option(NRI_ENABLE_WGPU_SUPPORT "Enable WebGPU backend" ${GITHUB_CI} "WGPU_BIN_ARCHITECTURE; NOT ANDROID; NOT IOS" OFF)
 cmake_dependent_option(NRI_ENABLE_METAL_SUPPORT "Enable Metal 4 backend" ${NRI_METAL_SUPPORT_DEFAULT} "APPLE" OFF)
@@ -780,10 +786,6 @@ endif()
 
 # VK
 if(NRI_ENABLE_VK_SUPPORT)
-    if(APPLE)
-        find_package(Vulkan REQUIRED)
-    endif()
-
     set(VK_VMA "${vma_SOURCE_DIR}/include/vk_mem_alloc.h")
     source_group("External/Vma"
         FILES
@@ -878,10 +880,10 @@ if(NRI_ENABLE_VK_SUPPORT)
     target_link_libraries(NRI_VK
         PRIVATE
             NRI_Shared
-            $<$<BOOL:${APPLE}>:
-                ${Vulkan_LIBRARIES}
-            >
     )
+    if(NRI_VULKAN_LOADER_NAME)
+        target_compile_definitions(NRI_VK PRIVATE "NRI_VULKAN_LOADER_NAME=\"${NRI_VULKAN_LOADER_NAME}\"")
+    endif()
     set_target_properties(NRI_VK
         PROPERTIES
             FOLDER "NRI"
@@ -1337,6 +1339,9 @@ target_link_libraries(NRI
             NRI_Validation
         >
 )
+if(NRI_VULKAN_LOADER_NAME)
+    target_compile_definitions(NRI PRIVATE "NRI_VULKAN_LOADER_NAME=\"${NRI_VULKAN_LOADER_NAME}\"")
+endif()
 set_target_properties(NRI
     PROPERTIES
         FOLDER "NRI"

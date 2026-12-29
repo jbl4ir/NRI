@@ -273,7 +273,9 @@ protected:
 #define NRI_STRINGIFY_(token) #token
 #define NRI_STRINGIFY(token)  NRI_STRINGIFY_(token)
 
-#if defined(_WIN32)
+#if defined(NRI_VULKAN_LOADER_NAME)
+// Set by the build
+#elif defined(_WIN32)
 #    define NRI_VULKAN_LOADER_NAME "vulkan-1.dll"
 #elif defined(__APPLE__)
 #    define NRI_VULKAN_LOADER_NAME "libvulkan.1.dylib"
